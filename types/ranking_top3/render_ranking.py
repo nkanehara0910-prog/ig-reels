@@ -58,8 +58,15 @@ def check(p):
             e.append(f'{i+1}位 sub「{it.get("sub")}」は15字まで')
     if Z.zlen(p.get('intro', INTRO)) > 15:
         e.append('intro は15字まで')
-    if '公式LINE' not in p['caption']:
+    # 2026-12-01 くろさん決定：保護者用はコメント→DM（『ロードマップ』『チェック』）、受験生用は公式LINE
+    if p.get('account') == '保護者':
+        if not any(f'『{w}』とコメント' in p['caption'] for w in ('ロードマップ', 'チェック')):
+            e.append('保護者用キャプションに『ロードマップ』か『チェック』のコメント案内がない')
+    elif '公式LINE' not in p['caption']:
         e.append('キャプションに「公式LINE」がない')
+    for w in ('円', '半額', 'note.com'):
+        if w in p['caption']:
+            e.append(f'キャプションに「{w}」がある（価格・有料商品は書かない）')
     if len(p['caption']) > 2200:
         e.append('キャプションが2200字を超えている')
     return e
