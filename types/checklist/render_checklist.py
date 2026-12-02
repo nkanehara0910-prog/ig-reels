@@ -30,7 +30,10 @@ GRAY = (170, 170, 176)
 LGRAY = (200, 200, 206)
 BRAND = '現役医大生塾 MedWolf'
 LOGO = os.path.join(REPO_ROOT, 'assets', 'brand', 'medwolf_badge.png')
-CTA = '保存して見返してね👉 詳しくはキャプション'
+CTA = '保存して見返してください👉 詳細はキャプション'  # 2026-12-02 敬語
+END_T = 6.7  # 2026-12-01 くろさん決定：最後の1.3秒はエンドカード
+ENDCARD = {'受験生': ('コメント『計画表』で', '学習計画表を', '無料でお届けします'),
+           '保護者': ('コメント『ロードマップ』で', '合格ロードマップを', '無料でお届けします')}
 LEGEND = '✓＝やること　○＝落とし穴'
 PARENT_BGM = 'In-Between.m4a'
 CTA_WORDS = ('公式LINE', '@')  # 2026-11-16 LINE導線ルール
@@ -151,6 +154,22 @@ def panel_layer(p):
     return im
 
 
+def endcard_layer(p):
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, W, H], fill=(0, 0, 0, 200))
+    d.rounded_rectangle([60, H // 2 - 260, W - 60, H // 2 + 210], 40, fill=(22, 22, 26, 255), outline=YELLOW, width=6)
+    lines = ENDCARD[p['account']]
+    fs = (F('Bold', 64), F('Black', 84), F('Black', 84))
+    ys = (H // 2 - 200, H // 2 - 50, H // 2 + 70)
+    for l, f, y in zip(lines, fs, ys):
+        lw = line_width(l, f)
+        if lw > W - 80:
+            raise SystemExit(f'{p["key"]}: エンドカード「{l}」が横にはみ出す')
+        draw_line(im, d, l, f, (W - lw) // 2, y, YELLOW if f is fs[0] else (255, 255, 255))
+    return im
+
+
 def pick_broll(p, broll_dir, idx):
     clips = sorted(f for f in os.listdir(broll_dir) if f.lower().endswith(('.mp4', '.mov')))
     # 顔（あご・口元）が写りにくい素材を優先（2026-11-14 目視で選定）
@@ -179,27 +198,30 @@ def render(p, repo, bgm_dir, broll_dir, idx=0, frames_dir=None):
     tmpd = tempfile.mkdtemp()
     pp = os.path.join(tmpd, 'panel.png')
     panel_layer(p).save(pp)
+    ep = os.path.join(tmpd, 'end.png')
+    endcard_layer(p).save(ep)
     src, st = pick_broll(p, broll_dir, idx)
     out = os.path.join(repo, 'videos', p['key'] + '.mp4')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     T = f'{DUR:.3f}'
     bgm = pick_bgm(p, bgm_dir, idx) if bgm_dir else None
     cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{st:.2f}', '-t', T, '-i', src,
-           '-loop', '1', '-t', T, '-framerate', str(FPS), '-i', pp]
+           '-loop', '1', '-t', T, '-framerate', str(FPS), '-i', pp,
+           '-loop', '1', '-t', T, '-framerate', str(FPS), '-i', ep]
     vf = (f"[0:v]scale=-2:{H},crop={W}:{H},setsar=1,fps={FPS},boxblur=6:1,"
-          f"eq=brightness=-0.12:saturation=0.8[b];[b][1:v]overlay=0:0,format=yuv420p[v]")
+          f"eq=brightness=-0.12:saturation=0.8[b];[b][1:v]overlay=0:0[c];[c][2:v]overlay=0:0:enable='gte(t,{END_T})',format=yuv420p[v]")
     if bgm:
         bsrc, bst = bgm_util.resolve(bgm_dir, bgm, DUR)  # ループしない。足りなければ長い音源から切る
         cmd += ['-ss', f'{bst:.2f}', '-i', bsrc]
-        af = f"[2:a]atrim=0:{T},asetpts=N/SR/TB,volume=0.8,afade=t=out:st={DUR-0.6:.2f}:d=0.6[a]"
+        af = f"[3:a]atrim=0:{T},asetpts=N/SR/TB,volume=0.8,afade=t=out:st={DUR-0.6:.2f}:d=0.6[a]"
     else:
         cmd += ['-f', 'lavfi', '-t', T, '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']
-        af = '[2:a]anull[a]'
+        af = '[3:a]anull[a]'
     cmd += ['-filter_complex', vf + ';' + af, '-map', '[v]', '-map', '[a]', '-frames:v', str(int(DUR * FPS)),
             '-t', T, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-r', str(FPS),
             '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-movflags', '+faststart', out]
     subprocess.run(cmd, check=True)
-    os.unlink(pp); os.rmdir(tmpd)
+    os.unlink(pp); os.unlink(ep); os.rmdir(tmpd)
     if frames_dir:
         os.makedirs(frames_dir, exist_ok=True)
         for tt in (0.3, 4.0, 7.7):

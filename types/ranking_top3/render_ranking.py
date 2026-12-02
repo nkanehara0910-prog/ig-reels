@@ -29,7 +29,10 @@ MEDAL = {1: (236, 186, 60), 2: (190, 196, 206), 3: (196, 128, 74)}
 LABEL_X = 300
 SUB_CY = 1600
 Z.SUB_CY = SUB_CY
-INTRO = '3位から発表するね'
+INTRO = '3位から発表します'  # 2026-12-02 敬語（くろさん指定）
+# 2026-12-01 くろさん決定：動画で完結する型は最後にエンドカード（無料プレゼント名＋無料＋CTA、価格なし）
+ENDCARD = {'受験生': 'コメント『計画表』で\n学習計画表を無料でお届け',
+           '保護者': 'コメント『ロードマップ』で\n合格ロードマップを無料でお届け'}
 PATTERNS = {'A': '宣言「〜TOP3」', 'B': '予想させる問い「〜、1位わかる？」', 'C': '告白「僕が〜TOP3」'}
 ACC2 = (255, 214, 64)  # 1位のふち
 
@@ -62,8 +65,8 @@ def check(p):
     if p.get('account') == '保護者':
         if not any(f'『{w}』とコメント' in p['caption'] for w in ('ロードマップ', 'チェック')):
             e.append('保護者用キャプションに『ロードマップ』か『チェック』のコメント案内がない')
-    elif '公式LINE' not in p['caption']:
-        e.append('キャプションに「公式LINE」がない')
+    elif '『計画表』とコメント' not in p['caption']:
+        e.append('受験生用キャプションに『計画表』のコメント案内がない')
     for w in ('円', '半額', 'note.com'):
         if w in p['caption']:
             e.append(f'キャプションに「{w}」がある（価格・有料商品は書かない）')
@@ -158,7 +161,7 @@ def frame(p, bg, t):
             outline_text_c(d, sub, F('Black', 62), W / 2, SUB_CY)
     hook(L, d, p['title'])
     if t >= END:
-        Z.draw_sub(L, d, Z.CTA, Z.ease((t - END) / 0.4))
+        Z.draw_sub(L, d, p.get('endcard') or ENDCARD[p['account']], Z.ease((t - END) / 0.4))
     im.alpha_composite(L)
     ImageDraw.Draw(im).rectangle([0, 0, W * t / TOTAL, 7], fill=Z.rgba(acc, 1))
     Z.draw_brand(im)

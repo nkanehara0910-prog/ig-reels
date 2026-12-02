@@ -25,7 +25,7 @@ YELLOW = (255, 214, 64)
 WHITE = (255, 255, 255)
 BRAND = '現役医大生塾 MedWolf'
 SUB2 = '内容はキャプションに書いています'
-SUB3 = '保存して、あとで読んでみてね'
+SUB3 = '保存して、あとで読んでください'  # 2026-12-02 敬語（くろさん指定）
 SUB_T = (3.7, 5.2, 6.7)
 TITLE_END = 3.5
 PARENT_BGM = 'In-Between.m4a'
@@ -48,8 +48,8 @@ def check(p):
         return e
     if p['pattern'] not in ('A', 'B', 'C'):
         e.append('pattern は A/B/C')
-    if zlen(p['kicker']) > 10:
-        e.append(f'kicker「{p["kicker"]}」が長い（10字まで）')
+    if zlen(p['kicker']) > 13:  # 2026-12-02 敬語の「絶対にやらないでください」(12字)が入るように
+        e.append(f'kicker「{p["kicker"]}」が長い（13字まで）')
     tl = p['topic'].split('\n')
     if len(tl) > 2 or any(zlen(l) > 8 for l in tl):
         e.append('topic は2行・1行8字まで')
