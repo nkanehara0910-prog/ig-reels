@@ -10,3 +10,8 @@
 5. 声が確定してから1回だけ書き出す：`python3 types/afureko_mw/afreel_mw.py post.json videos/（key）.mp4 --broll assets/broll --tts tts/ --bgm-style study`（保護者は calm）。
 6. 静止画数枚で文字のはみ出しだけ確かめ、queue/（投稿日）.json に追記する。
 7. Mac につながらない日だけ、その枠に採用中の型の次の1本を入れ、報告の1行目に「定石アフレコ未作成（Mac未接続）」と書く。
+
+## 注意（2026-12-11 初回の本番で分かったこと）
+- 顔出しなし：assets/broll の IMG_9555 は口元、IMG_9533 はあごが写る。bg に crop_top（IMG_9555＝220、IMG_9533＝100）を必ず入れる。ほかの素材も静止画で顔が写っていないか確かめる。
+- 声のファイルは Mac の device_bash で作り、tar.gz を base64 にして分けて出力し、クラウドで戻す（Mac 側に書き込めるフォルダがない場合）。
+- 中身を変えて差し替えるときは、新しいキー（_v2）で queue に足し、元の行はシートで「見送り」にする。
