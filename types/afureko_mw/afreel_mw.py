@@ -33,6 +33,8 @@ def tw(d, s, f):
 
 def wrap(s, f, maxw):
     d = ImageDraw.Draw(Image.new('L', (1, 1)))
+    if '\n' in s:  # 手で改行した字幕はそのまま（3行まで。2026-12-13 長い字幕のはみ出し対策）
+        return s.split('\n')
     # 句読点のあとで切れるところを優先
     if tw(d, s, f) <= maxw:
         return [s]
