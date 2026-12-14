@@ -16,6 +16,11 @@ FONT = '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
 FONT_B = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
 COL = {'red': (214, 40, 40), 'blue': (30, 90, 220), 'orange': (236, 104, 32)}
 FG_TOP = 520  # 横長素材を置く位置
+# iPhoneでは9:16の動画が縦いっぱいに拡大され、左右が約100pxずつ切れて表示される（2026-12-12 保護者リールで見切れ。仕様書 v3）。
+# 文字・箱・帯はすべて SAFE_X より内側に収める。
+SAFE_X = 110
+SAFE_W = W - 2 * SAFE_X
+CREDIT_TOP = 420  # 監修の表示は帯の下に置く（画面の最上部はステータスバーと戻るボタンに隠れる）
 
 
 def F(size, bold=False):
@@ -60,16 +65,14 @@ def band_layer(text, color, heading=None):
     y = 300
     if heading:
         fh = F(84)
-        dd = ImageDraw.Draw(L)
-        while tw(dd, heading, fh) > W - 70:
+        while tw(d, heading, fh) > SAFE_W:
             fh = F(fh.size - 4)
         outline_text(L, (W / 2, 300), heading, fh)
         y = 420
     f = F(78)
-    w = min(W - 40, tw(d, text, f) + 44)
-    while tw(d, text, f) + 44 > W - 40:
-        f = F(f.size - 4)
-        w = min(W - 40, tw(d, text, f) + 44)
+    while tw(d, text, f) + 44 > SAFE_W:
+        f = F(f.size - 2)
+    w = tw(d, text, f) + 44
     d.rectangle([W / 2 - w / 2, y - 58, W / 2 + w / 2, y + 58], fill=COL[color] + (255,))
     d.text((W / 2, y), text, font=f, fill=(255, 255, 255, 255), anchor='mm')
     return L
@@ -78,6 +81,8 @@ def band_layer(text, color, heading=None):
 def box_img(n, title, sub, color):
     ft, fs = F(66), F(40, bold=True)
     d = ImageDraw.Draw(Image.new('L', (1, 1)))
+    while 130 + max(tw(d, title, ft), tw(d, sub, fs)) + 40 > SAFE_W:
+        ft, fs = F(ft.size - 2), F(fs.size - 2, bold=True)
     bw = max(tw(d, title, ft), tw(d, sub, fs)) + 40
     h = 140
     im = Image.new('RGBA', (130 + bw, h), (0, 0, 0, 0))
@@ -93,20 +98,37 @@ def box_img(n, title, sub, color):
 
 def sub_layer(s):
     L = Image.new('RGBA', (W, 240), (0, 0, 0, 0))
+    d = ImageDraw.Draw(L)
     f = F(50, bold=True)
-    lines = wrap(s, f, W - 120)
+    lines = wrap(s, f, SAFE_W - 20)
+    while max(tw(d, ln, f) for ln in lines) > SAFE_W - 20:
+        f = F(f.size - 2, bold=True)
     for i, ln in enumerate(lines):
         outline_text(L, (W / 2, 120 - 34 * (len(lines) - 1) + 68 * i), ln, f, stroke=6)
     return L
 
 
 def credit_layer(text):
-    L = Image.new('RGBA', (W, 200), (0, 0, 0, 0))
-    d = ImageDraw.Draw(L)
+    """監修の表示。1行で収まらなければ『書名』のあとで2行にする"""
+    d = ImageDraw.Draw(Image.new('L', (1, 1)))
     f = F(36, bold=True)
-    w = tw(d, text, f) + 40
-    d.rectangle([W / 2 - w / 2, 150, W / 2 + w / 2, 200], fill=(20, 26, 44, 230))
-    d.text((W / 2, 175), text, font=f, fill=(255, 255, 255, 255), anchor='mm')
+    lines = [text]
+    if tw(d, text, f) + 40 > SAFE_W:
+        if '』' in text:
+            i = text.index('』') + 1
+            lines = [text[:i].strip(), text[i:].strip()]
+        else:
+            lines = wrap(text, f, SAFE_W - 40)
+    while max(tw(d, ln, f) for ln in lines) + 40 > SAFE_W:
+        f = F(f.size - 2, bold=True)
+    lh = f.size + 14
+    h = lh * len(lines) + 12
+    w = max(tw(d, ln, f) for ln in lines) + 40
+    L = Image.new('RGBA', (W, CREDIT_TOP + h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(L)
+    d.rectangle([W / 2 - w / 2, CREDIT_TOP, W / 2 + w / 2, CREDIT_TOP + h], fill=(20, 26, 44, 230))
+    for i, ln in enumerate(lines):
+        d.text((W / 2, CREDIT_TOP + 6 + lh * i + lh / 2), ln, font=f, fill=(255, 255, 255, 255), anchor='mm')
     return L
 
 
@@ -114,10 +136,14 @@ def end_layer(lines, button):
     L = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(L)
     f = F(84)
+    while max(tw(d, s, f) for s in lines) > SAFE_W:
+        f = F(f.size - 2)
     y0 = 820 - 55 * (len(lines) - 1)
     for i, s in enumerate(lines):
         outline_text(L, (W / 2, y0 + 112 * i), s, f, stroke=8)
     fb = F(58)
+    while tw(d, button, fb) + 60 > SAFE_W:
+        fb = F(fb.size - 2)
     by = y0 + 112 * len(lines) + 40
     w = tw(d, button, fb) + 60
     d.rectangle([W / 2 - w / 2, by - 50, W / 2 + w / 2, by + 50], fill=COL['orange'] + (255,))
@@ -135,9 +161,9 @@ def bg_frames(cut, n, args, dark=False):
         s = max(W / im.width, H / im.height)
         im = im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
         im = im.crop(((im.width - W) // 2, 0, (im.width - W) // 2 + W, H))
-        im = im.filter(ImageFilter.GaussianBlur(2.2))
+        im = im.filter(ImageFilter.GaussianBlur(4.5))  # 教材ページは中身がそのまま読めないようにぼかす（2026-12-13 教材の背景ルール）
         wash = Image.new('RGB', (W, H), (236, 238, 242))
-        im = Image.blend(im, wash, 0.42)
+        im = Image.blend(im, wash, 0.5)
         a = np.asarray(im)
         for _ in range(n):
             yield a
@@ -256,9 +282,9 @@ def main():
                     k = ease((tt - 0.12) * FPS / 6)
                     if k <= 0:
                         continue
-                    paste(im, bl, 40, y, alpha=k, scale=0.9 + 0.1 * k)
+                    paste(im, bl, SAFE_X, y, alpha=k, scale=0.9 + 0.1 * k)
                 else:
-                    paste(im, bl, 40, y, alpha=0.6)
+                    paste(im, bl, SAFE_X, y, alpha=0.6)
             if end_l is not None:
                 k = ease(tt * FPS / 8)
                 paste(im, end_l, 0, 40 * (1 - k), alpha=k)
